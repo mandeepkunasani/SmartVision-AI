@@ -30,7 +30,7 @@ SmartVision+ marks classroom attendance automatically. A webcam sees the class, 
 ## Run it
 
 1. Start MySQL.
-2. Open `config.properties` and set `db.user` / `db.pass` to your MySQL login.
+2. Copy `config.example.properties` to `config.properties` and set `db.user` / `db.pass` to your MySQL login. (The run scripts make this copy for you on the first run.)
 3. Start the app:
    - **Windows:** double-click `run.bat`
    - **macOS / Linux:** `./run.sh`
@@ -76,7 +76,7 @@ public/
   models/                  face-api.js model weights (detector, landmarks, recognition)
   vendor/                  face-api.js and Bootstrap (bundled for offline use)
 database/schema.sql        Reference schema (created automatically anyway)
-config.properties          Database and port settings
+config.example.properties  Database and port settings (copied to config.properties, which git ignores)
 run.bat / run.sh           Build-and-run scripts
 lib/                       MySQL JDBC driver goes here
 ```

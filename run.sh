@@ -11,6 +11,11 @@ if ! ls lib/mysql-connector*.jar >/dev/null 2>&1; then
     https://repo1.maven.org/maven2/com/mysql/mysql-connector-j/8.4.0/mysql-connector-j-8.4.0.jar
 fi
 
+if [ ! -f config.properties ]; then
+  cp config.example.properties config.properties
+  echo "Created config.properties from config.example.properties - set your MySQL login there."
+fi
+
 echo "Compiling..."
 rm -rf out
 javac -encoding UTF-8 -d out src/*.java

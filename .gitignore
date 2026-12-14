@@ -31,3 +31,8 @@ bin/
 ### SmartVision+ ###
 out/
 lib/*.jar
+
+### Local settings ###
+config.properties
+.idea/
+*.iml

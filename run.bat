@@ -13,6 +13,11 @@ dir /b lib\mysql-connector*.jar >nul 2>&1 || (
   )
 )
 
+if not exist config.properties (
+  copy config.example.properties config.properties >nul
+  echo Created config.properties from config.example.properties - set your MySQL login there.
+)
+
 echo Compiling...
 if exist out rmdir /s /q out
 javac -encoding UTF-8 -d out src\*.java || (pause & exit /b 1)
