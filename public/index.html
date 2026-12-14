@@ -1,268 +1,204 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <title>SmartVision+ | AI Attendance System</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-
-    <!-- UI -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-
-    <!-- AI -->
-    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.18.0/dist/tf.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface@0.0.7/dist/blazeface.min.js"></script>
-
-    <style>
-        :root{
-          --nav:#00264d; --gold:#ffd700; --ok:#198754;
-          --bg:#f5f5f5; --text:#111; --card:#fff; --muted:#6c757d;
-        }
-        body{background:var(--bg); color:var(--text); font-family:system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin:0; transition:background .25s,color .25s;}
-        .navbar{background:var(--nav);}
-        .navbar-brand{color:#fff!important; font-weight:700;}
-        .dev-badge{color:var(--gold); font-weight:700;}
-        .srm-header{background:var(--gold); color:var(--nav); font-weight:700; text-align:center; padding:8px;}
-        .card{border-radius:12px; background:var(--card);}
-        .camera-wrap{position:relative; border-radius:12px; overflow:hidden; background:#000;}
-        video,canvas{display:block; width:100%; height:auto;}
-        canvas{position:absolute; inset:0;}
-        .badge-live{background:var(--ok); font-weight:600;}
-        footer{color:#fff; background:var(--nav); text-align:center; padding:14px;}
-        /* Dark mode */
-        .dark body{--bg:#121212; --text:#f5f5f5; --card:#1e1e1e;}
-        .dark .card{border:1px solid #2b2b2b;}
-        .dark .table{color:#e9ecef;}
-        .dark .table-striped>tbody>tr:nth-of-type(odd)*{--bs-table-bg:#171717;}
-        .shadow-sm{box-shadow:0 4px 14px rgba(0,0,0,.06)!important}
-        .small-muted{color:#6c757d}
-        .btn-toggle{position:fixed; right:12px; top:10px; z-index:10}
-    </style>
+  <meta charset="UTF-8" />
+  <title>SmartVision+ | AI Face Recognition Attendance</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/vendor/bootstrap.min.css" />
+  <link rel="stylesheet" href="/css/app.css" />
 </head>
 <body>
 
-<!-- NAV -->
-<nav class="navbar">
-    <div class="container-fluid d-flex justify-content-between align-items-center">
-        <span class="navbar-brand">SmartVision+ – AI Attendance</span>
-        <span class="dev-badge">⭐ Built by MANDY</span>
+<nav class="navbar sv-nav">
+  <div class="container-fluid gap-2">
+    <span class="navbar-brand">SmartVision+ <span class="brand-sub">AI Attendance</span></span>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <span id="modelStatus" class="pill pill-wait">AI models: loading…</span>
+      <span id="dbStatus" class="pill pill-wait">Database: checking…</span>
+      <button id="darkBtn" class="btn btn-sm btn-outline-light">Dark mode</button>
+      <span class="dev-badge">⭐ Built by MANDY</span>
     </div>
+  </div>
 </nav>
 
-<button id="darkBtn" class="btn btn-dark btn-sm btn-toggle">🌙 Dark Mode</button>
-
-<!-- TITLE -->
 <div class="srm-header">
-    SmartVision+ Real-Time AI Attendance System<br>
-    <small><i>Inspired by Arunalan Sir 🙏</i></small>
+  SmartVision+ Real-Time Face Recognition Attendance System<br>
+  <small><i>Inspired by Arunalan Sir 🙏</i></small>
 </div>
 
-<div class="container mt-4">
-
-    <!-- DASH STATS -->
-    <div class="d-flex flex-wrap gap-2 mb-3">
-        <div class="alert alert-info py-2 px-3 m-0"><b>Today Present:</b> <span id="count">0</span></div>
-        <div class="alert alert-success py-2 px-3 m-0"><b>🟢 Live Faces:</b> <span id="liveTop">0</span></div>
-    </div>
-
-    <div class="row g-4">
-        <!-- FORM -->
-        <div class="col-md-6">
-            <div class="card p-3 shadow-sm">
-                <h5 class="mb-3">Add Attendance</h5>
-                <form method="POST" action="/add">
-                    <input class="form-control mb-2" name="studentName" placeholder="Student Name" required />
-                    <input class="form-control mb-2" name="studentId" placeholder="Register Number" required />
-                    <select class="form-control mb-3" name="status">
-                        <option>Present</option>
-                        <option>Absent</option>
-                    </select>
-                    <button class="btn btn-primary w-100">Submit</button>
-                </form>
-            </div>
-        </div>
-
-        <!-- CAMERA -->
-        <div class="col-md-6">
-            <div class="card p-3 shadow-sm">
-                <div class="d-flex justify-content-between align-items-center">
-                    <h5 class="mb-2">AI Live Camera – Face Detection</h5>
-                    <span class="badge badge-live">🟢 Live Faces: <span id="liveRight">0</span></span>
-                </div>
-                <div class="camera-wrap">
-                    <video id="cam" autoplay playsinline muted style="transform: scaleX(-1); background:#000;"></video>
-                    <canvas id="overlay"></canvas>
-                </div>
-                <div class="mt-3 d-grid gap-2">
-                    <button id="saveBtn" class="btn btn-primary">Auto Save Live Count</button>
-                    <button id="clearBtn" class="btn btn-outline-danger">Clear Logs</button>
-                </div>
-                <small class="small-muted d-block mt-2">Browser AI: TensorFlow.js BlazeFace (throttled). YOLO + recognition plug-in next.</small>
-            </div>
-        </div>
-    </div>
-
-    <!-- ATTENDANCE TABLE -->
-    <div class="mt-4">
-        <h5>Attendance Records</h5>
-        <div class="card p-2 shadow-sm">
-            <div class="table-responsive">
-                <table class="table table-striped table-hover mb-0">
-                    <thead>
-                    <tr><th>ID</th><th>Name</th><th>Register No</th><th>Status</th><th>Time</th></tr>
-                    </thead>
-                    <tbody id="dataRows"><tr><td colspan="5" class="text-muted">Loading…</td></tr></tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <!-- FACE LOG HISTORY (static UI; backend list endpoint optional) -->
-    <div class="mt-4">
-        <h5>AI Face Count History</h5>
-        <div class="card p-2 shadow-sm">
-            <div class="table-responsive">
-                <table class="table table-striped table-hover mb-0">
-                    <thead><tr><th>#</th><th>Detected Faces</th><th>Saved At</th></tr></thead>
-                    <tbody id="faceLogRows"><tr><td colspan="3" class="text-muted">Use “Auto Save Live Count” to log entries.</td></tr></tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
+<div id="dbBanner" class="alert alert-danger rounded-0 mb-0 d-none">
+  <b>Database is offline.</b> Recognition still runs, but nothing can be saved. Check MySQL and <code>config.properties</code>, then restart the server.
 </div>
 
-<footer>SmartVision+ ©️ 2025 | Developed by Mandy</footer>
+<main class="container-xxl my-4">
 
-<script>
-    /* ===========================
-       DASH DATA (Today Count + Attendance)
-       =========================== */
-    function loadTodayCount(){
-      fetch('/count').then(r=>r.text()).then(n=>{
-        document.getElementById('count').innerText = n || '0';
-      }).catch(()=>{});
-    }
-    function loadAttendance(){
-      fetch('/list').then(r=>r.json()).then(rows=>{
-        const html = rows.map(r=>`
-          <tr>
-            <td>${r.id}</td>
-            <td>${r.name}</td>
-            <td>${r.reg}</td>
-            <td>${r.status}</td>
-            <td>${r.time}</td>
-          </tr>
-        `).join('');
-        document.getElementById('dataRows').innerHTML = html || '<tr><td colspan="5" class="text-muted">No records</td></tr>';
-      }).catch(()=>{});
-    }
-    loadTodayCount();
-    loadAttendance();
+  <!-- STATS -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg"><div class="stat"><div class="stat-num" id="statStudents">–</div><div class="stat-label">Enrolled students</div></div></div>
+    <div class="col-6 col-lg"><div class="stat"><div class="stat-num" id="statPresent">–</div><div class="stat-label">Present today</div></div></div>
+    <div class="col-6 col-lg"><div class="stat"><div class="stat-num" id="statAuto">–</div><div class="stat-label">AI-marked today</div></div></div>
+    <div class="col-6 col-lg"><div class="stat stat-live"><div class="stat-num" id="statFaces">0</div><div class="stat-label">Faces in view</div></div></div>
+    <div class="col-12 col-lg"><div class="stat stat-live"><div class="stat-num" id="statKnown">0</div><div class="stat-label">Recognised in view</div></div></div>
+  </div>
 
-    /* ===========================
-       DARK MODE
-       =========================== */
-    const darkBtn = document.getElementById('darkBtn');
-    darkBtn.addEventListener('click', ()=>{
-      document.documentElement.classList.toggle('dark');
-      darkBtn.textContent = document.documentElement.classList.contains('dark') ? '☀️ Light Mode' : '🌙 Dark Mode';
-    });
+  <div class="row g-4">
+    <!-- CAMERA -->
+    <div class="col-lg-7">
+      <div class="card sv-card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+          <h5 class="m-0">Live camera</h5>
+          <div class="d-flex gap-2">
+            <span id="fpsBadge" class="badge text-bg-secondary">– fps</span>
+            <button id="camBtn" class="btn btn-sm btn-success">Start camera</button>
+          </div>
+        </div>
+        <div class="camera-wrap" id="cameraWrap">
+          <video id="cam" autoplay playsinline muted></video>
+          <canvas id="overlay"></canvas>
+          <div id="camPlaceholder" class="cam-placeholder">
+            <div>Camera is off</div>
+            <small>Press <b>Start camera</b> and allow access in the browser.</small>
+          </div>
+        </div>
+        <div class="row g-3 mt-1 align-items-end">
+          <div class="col-sm-4">
+            <label class="form-label small mb-1" for="detector">Detector</label>
+            <select id="detector" class="form-select form-select-sm">
+              <option value="tiny">Fast (Tiny Face Detector)</option>
+              <option value="ssd">Accurate (SSD MobileNet)</option>
+            </select>
+          </div>
+          <div class="col-sm-5">
+            <label class="form-label small mb-1" for="threshold">Match strictness: <b id="thresholdVal">0.50</b></label>
+            <input id="threshold" type="range" class="form-range" min="0.35" max="0.65" step="0.01" value="0.50">
+            <div class="d-flex justify-content-between small text-secondary"><span>Stricter</span><span>Looser</span></div>
+          </div>
+          <div class="col-sm-3">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="autoMark" checked>
+              <label class="form-check-label small" for="autoMark">Auto-mark attendance</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
 
-    /* ===========================
-       AI CAMERA (BLAZEFACE) – THROTTLED
-       =========================== */
-    const video = document.getElementById('cam');
-    const canvas = document.getElementById('overlay');
-    const ctx = canvas.getContext('2d');
-    const liveTop = document.getElementById('liveTop');
-    const liveRight = document.getElementById('liveRight');
-    let liveFaceCount = 0;
-    let model = null;
+    <!-- SIDE PANEL -->
+    <div class="col-lg-5">
+      <div class="card sv-card p-3 h-100">
+        <ul class="nav nav-pills mb-3" role="tablist">
+          <li class="nav-item"><button class="nav-link active" data-tab="tabLive">Recognition</button></li>
+          <li class="nav-item"><button class="nav-link" data-tab="tabEnrol">Enrol student</button></li>
+          <li class="nav-item"><button class="nav-link" data-tab="tabManual">Manual entry</button></li>
+        </ul>
 
-    // Start camera
-    async function startCamera(){
-      try{
-        const stream = await navigator.mediaDevices.getUserMedia({ video:{ width:640, height:480, facingMode:'user' } });
-        video.srcObject = stream;
-        await video.play();
-      }catch(e){
-        alert('Please allow camera access in the browser.');
-        console.error(e);
-      }
-    }
+        <!-- Recognition -->
+        <div id="tabLive" class="tab-pane-sv">
+          <h6 class="text-secondary text-uppercase small">In view now</h6>
+          <ul id="inView" class="list-group mb-3"><li class="list-group-item text-secondary">No faces yet</li></ul>
+          <h6 class="text-secondary text-uppercase small">Marked this session</h6>
+          <ul id="sessionLog" class="list-group mb-3 session-log"><li class="list-group-item text-secondary">Nobody marked yet</li></ul>
+          <div class="d-grid gap-2">
+            <button id="saveCountBtn" class="btn btn-outline-primary btn-sm">Save headcount snapshot</button>
+          </div>
+          <p class="small text-secondary mt-2 mb-0">A student is marked once they are recognised in <b>3 frames in a row</b>, and only once per day.</p>
+        </div>
 
-    // Draw box
-    function drawBox([x1,y1],[x2,y2], i){
-      const w = x2-x1, h = y2-y1;
-      ctx.strokeStyle = '#00d17a'; ctx.lineWidth = 3;
-      ctx.strokeRect(x1,y1,w,h);
-      ctx.fillStyle = '#00d17a'; ctx.font = '13px system-ui';
-      ctx.fillText(`Face ${i+1}`, x1+4, Math.max(12, y1-6));
-    }
+        <!-- Enrol -->
+        <div id="tabEnrol" class="tab-pane-sv d-none">
+          <form id="enrolForm" autocomplete="off">
+            <input class="form-control mb-2" id="enName" placeholder="Student name" maxlength="100" required>
+            <input class="form-control mb-2" id="enReg" placeholder="Register number" maxlength="50" required>
+            <input class="form-control mb-3" id="enDept" placeholder="Department / class (optional)" maxlength="100">
+            <div class="d-grid gap-2 mb-2">
+              <button type="button" id="captureBtn" class="btn btn-warning">Capture 5 face samples</button>
+            </div>
+            <div class="progress mb-2" style="height:8px"><div id="captureProgress" class="progress-bar bg-warning" style="width:0%"></div></div>
+            <div id="samples" class="samples mb-2"></div>
+            <p id="captureMsg" class="small text-secondary">Ask the student to face the camera alone, then turn the head slightly between samples.</p>
+            <div class="d-grid gap-2">
+              <button type="submit" id="saveStudentBtn" class="btn btn-primary" disabled>Save student</button>
+              <button type="button" id="resetSamplesBtn" class="btn btn-link btn-sm">Clear samples</button>
+            </div>
+          </form>
+        </div>
 
-    // Throttled detect loop (every ~120ms)
-    let last = 0;
-    async function detectLoop(ts){
-      requestAnimationFrame(detectLoop);
-      if (!model || !video.videoWidth) return;
+        <!-- Manual -->
+        <div id="tabManual" class="tab-pane-sv d-none">
+          <form id="manualForm" autocomplete="off">
+            <input class="form-control mb-2" id="mnName" placeholder="Student name" maxlength="100" required>
+            <input class="form-control mb-2" id="mnReg" placeholder="Register number" maxlength="50" required>
+            <select class="form-select mb-3" id="mnStatus">
+              <option>Present</option>
+              <option>Absent</option>
+            </select>
+            <button class="btn btn-primary w-100">Save attendance</button>
+          </form>
+          <p class="small text-secondary mt-2 mb-0">Use this when a student can’t be recognised. Saving again on the same day updates their status.</p>
+        </div>
+      </div>
+    </div>
+  </div>
 
-      if (ts - last < 120) return; // throttle for smoothness
-      last = ts;
+  <!-- RECORDS -->
+  <div class="card sv-card p-3 mt-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+      <h5 class="m-0">Attendance records</h5>
+      <div class="d-flex gap-2 flex-wrap">
+        <input type="date" id="recDate" class="form-control form-control-sm" style="width:auto">
+        <button id="recAll" class="btn btn-sm btn-outline-secondary">All dates</button>
+        <button id="recRefresh" class="btn btn-sm btn-outline-secondary">Refresh</button>
+        <a id="recExport" class="btn btn-sm btn-success" href="/api/attendance/export.csv">Export CSV</a>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>ID</th><th>Name</th><th>Register no</th><th>Status</th><th>Marked by</th><th>Match</th><th>Time</th><th></th></tr></thead>
+        <tbody id="recRows"><tr><td colspan="8" class="text-secondary">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
 
-      // Resize canvas
-      if (canvas.width !== video.videoWidth){
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-      }
+  <div class="row g-4 mt-0">
+    <!-- STUDENTS -->
+    <div class="col-lg-7">
+      <div class="card sv-card p-3 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h5 class="m-0">Enrolled students</h5>
+          <button id="stuRefresh" class="btn btn-sm btn-outline-secondary">Refresh</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Name</th><th>Register no</th><th>Dept</th><th>Samples</th><th>Enrolled</th><th></th></tr></thead>
+            <tbody id="stuRows"><tr><td colspan="6" class="text-secondary">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <!-- FACE LOG -->
+    <div class="col-lg-5">
+      <div class="card sv-card p-3 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h5 class="m-0">Headcount history</h5>
+          <button id="clearLogBtn" class="btn btn-sm btn-outline-danger">Clear</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover mb-0">
+            <thead><tr><th>#</th><th>Faces</th><th>Recognised</th><th>Saved at</th></tr></thead>
+            <tbody id="logRows"><tr><td colspan="4" class="text-secondary">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
 
-      try{
-        const preds = await model.estimateFaces(video, false);
-        liveFaceCount = preds.length;
+<footer class="sv-footer">SmartVision+ © 2025–2026 | Developed by Mandy</footer>
 
-        // Update badges
-        liveTop.textContent = liveFaceCount;
-        liveRight.textContent = liveFaceCount;
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="toasts"></div>
 
-        // Draw
-        ctx.clearRect(0,0,canvas.width,canvas.height);
-        preds.forEach((p,i)=> drawBox(p.topLeft, p.bottomRight, i));
-      }catch(err){
-        // swallow transient tfjs errors to avoid UI freeze
-      }
-    }
-
-    (async function initAI(){
-      await startCamera();
-      model = await blazeface.load();
-      requestAnimationFrame(detectLoop);
-    })();
-
-    /* ===========================
-       SAVE / CLEAR FACE LOGS
-       =========================== */
-    document.getElementById('saveBtn').addEventListener('click', async ()=>{
-      try{
-        await fetch('/saveCount', { method:'POST', body:String(liveFaceCount) });
-        alert('✅ Live Face Count Saved: ' + liveFaceCount);
-        // Optional: show latest log row locally
-        const tbody = document.getElementById('faceLogRows');
-        const stamp = new Date().toLocaleString();
-        const row = document.createElement('tr');
-        row.innerHTML = `<td>•</td><td>${liveFaceCount}</td><td>${stamp}</td>`;
-        if (tbody.firstElementChild && tbody.firstElementChild.children.length===1) tbody.innerHTML='';
-        tbody.prepend(row);
-      }catch(e){ alert('❌ Could not save'); }
-    });
-
-    document.getElementById('clearBtn').addEventListener('click', async ()=>{
-      if (!confirm('Clear all face logs?')) return;
-      try{
-        await fetch('/clearLogs');
-        alert('✅ Logs cleared');
-        document.getElementById('faceLogRows').innerHTML = '<tr><td colspan="3" class="text-muted">No logs</td></tr>';
-      }catch(e){ alert('❌ Could not clear'); }
-    });
-</script>
-
+<script src="/vendor/face-api.js"></script>
+<script src="/js/app.js"></script>
 </body>
 </html>

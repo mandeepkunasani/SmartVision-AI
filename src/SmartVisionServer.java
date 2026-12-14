@@ -1,144 +1,84 @@
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
-import java.io.*;
+import java.io.IOException;
 import java.net.InetSocketAddress;
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.sql.*;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.Executors;
 
+/**
+ * SmartVision+ — real-time AI attendance with face recognition.
+ * Serves the web app from public/ and the REST API under /api/.
+ */
 public class SmartVisionServer {
 
-    static final String DB_URL = "jdbc:mysql://localhost:3306/smartvisiondb";
-    static final String DB_USER = "root";
-    static final String DB_PASS = "root";
+    private static final Path PUBLIC = Paths.get("public").toAbsolutePath().normalize();
+
+    private static final Map<String, String> MIME = Map.ofEntries(
+            Map.entry("html", "text/html; charset=utf-8"),
+            Map.entry("css", "text/css; charset=utf-8"),
+            Map.entry("js", "application/javascript; charset=utf-8"),
+            Map.entry("json", "application/json; charset=utf-8"),
+            Map.entry("bin", "application/octet-stream"),
+            Map.entry("png", "image/png"),
+            Map.entry("jpg", "image/jpeg"),
+            Map.entry("svg", "image/svg+xml"),
+            Map.entry("ico", "image/x-icon"),
+            Map.entry("txt", "text/plain; charset=utf-8"));
 
     public static void main(String[] args) throws Exception {
+        if (!Files.isDirectory(PUBLIC)) {
+            System.out.println("[ERROR] Can't find the public/ folder. Run the server from the project root folder.");
+            System.exit(1);
+        }
 
-        HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0);
+        boolean dbReady = Database.init();
+        if (!dbReady) {
+            System.out.println("[WARN] Starting anyway: the page will load, but saving data won't work until MySQL is fixed.");
+        }
 
-        // ✅ Serve Frontend Page
-        server.createContext("/", exchange -> {
-            try {
-                byte[] page = Files.readAllBytes(Paths.get("public/index.html"));
-                exchange.getResponseHeaders().add("Content-Type", "text/html");
-                exchange.sendResponseHeaders(200, page.length);
-                exchange.getResponseBody().write(page);
-            } catch (Exception e) {
-                String error = "<h1>Error loading UI</h1>";
-                exchange.sendResponseHeaders(500, error.length());
-                exchange.getResponseBody().write(error.getBytes());
-            }
-            exchange.close();
-        });
-
-        // ✅ Add Attendance
-        server.createContext("/add", exchange -> {
-            if (exchange.getRequestMethod().equalsIgnoreCase("POST")) {
-                BufferedReader reader = new BufferedReader(
-                        new InputStreamReader(exchange.getRequestBody(), StandardCharsets.UTF_8));
-                String formData = reader.readLine();
-                Map<String, String> form = parseForm(formData);
-
-                try {
-                    Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASS);
-                    PreparedStatement stmt = conn.prepareStatement(
-                            "INSERT INTO attendance (student_name, student_id, status) VALUES (?, ?, ?)");
-                    stmt.setString(1, form.get("studentName"));
-                    stmt.setString(2, form.get("studentId"));
-                    stmt.setString(3, form.get("status"));
-                    stmt.executeUpdate();
-                    conn.close();
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-
-                String resp = "<script>alert('Attendance Saved ✅');window.location='/'</script>";
-                exchange.sendResponseHeaders(200, resp.length());
-                exchange.getResponseBody().write(resp.getBytes());
-                exchange.close();
-            }
-        });
-
-        // ✅ Show Attendance Table
-        server.createContext("/list", new AttendanceAPI());
-
-        // ✅ Today Present Count
-        server.createContext("/count", exchange -> {
-            String response = "0";
-            try {
-                Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASS);
-                PreparedStatement stmt = conn.prepareStatement(
-                        "SELECT COUNT(*) FROM attendance WHERE status='Present' AND DATE(time_stamp)=CURDATE()");
-                ResultSet rs = stmt.executeQuery();
-                if (rs.next()) response = String.valueOf(rs.getInt(1));
-                conn.close();
-            } catch (Exception ignored) {}
-            exchange.sendResponseHeaders(200, response.length());
-            exchange.getResponseBody().write(response.getBytes());
-            exchange.close();
-        });
-
-        // ✅ Save Live Face Count
-        server.createContext("/saveCount", exchange -> {
-            if (exchange.getRequestMethod().equalsIgnoreCase("POST")) {
-                BufferedReader reader = new BufferedReader(new InputStreamReader(exchange.getRequestBody(), StandardCharsets.UTF_8));
-                String faceCount = reader.readLine();
-
-                try {
-                    Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASS);
-                    PreparedStatement stmt = conn.prepareStatement("INSERT INTO face_log (face_count) VALUES (?)");
-                    stmt.setInt(1, Integer.parseInt(faceCount));
-                    stmt.executeUpdate();
-                    conn.close();
-                    String resp = "Saved";
-                    exchange.sendResponseHeaders(200, resp.length());
-                    exchange.getResponseBody().write(resp.getBytes());
-                } catch (Exception e) {
-                    String err = "Error: " + e.getMessage();
-                    exchange.sendResponseHeaders(500, err.length());
-                    exchange.getResponseBody().write(err.getBytes());
-                }
-                exchange.close();
-            }
-        });
-
-        // ✅ Clear Face Logs API
-        server.createContext("/clearLogs", exchange -> {
-            try {
-                Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASS);
-                Statement stmt = conn.createStatement();
-                stmt.executeUpdate("DELETE FROM face_log");
-                conn.close();
-                String response = "Logs Cleared";
-                exchange.sendResponseHeaders(200, response.length());
-                exchange.getResponseBody().write(response.getBytes());
-            } catch (Exception e) {
-                String response = "Error clearing logs: " + e.getMessage();
-                exchange.sendResponseHeaders(500, response.length());
-                exchange.getResponseBody().write(response.getBytes());
-            }
-            exchange.close();
-        });
-
-        System.out.println("✅ SmartVision Server running at http://localhost:8080");
+        int port = Config.serverPort();
+        HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
+        server.createContext("/api/", Api::handle);
+        server.createContext("/", SmartVisionServer::serveStatic);
+        server.setExecutor(Executors.newFixedThreadPool(8));
         server.start();
+
+        System.out.println("[OK] SmartVision+ running at http://localhost:" + port);
+        System.out.println("   Open it in Chrome or Edge and allow camera access.");
     }
 
-    // ✅ Helper to parse form data
-    private static Map<String, String> parseForm(String formData) throws UnsupportedEncodingException {
-        Map<String, String> map = new HashMap<>();
-        if (formData == null) return map;
-        for (String pair : formData.split("&")) {
-            String[] keyValue = pair.split("=");
-            String key = URLDecoder.decode(keyValue[0], StandardCharsets.UTF_8);
-            String value = URLDecoder.decode(keyValue[1], StandardCharsets.UTF_8).replace("+", " ");
-            map.put(key, value);
+    private static void serveStatic(HttpExchange ex) throws IOException {
+        try {
+            if (!"GET".equalsIgnoreCase(ex.getRequestMethod()) && !"HEAD".equalsIgnoreCase(ex.getRequestMethod())) {
+                HttpUtil.send(ex, 405, "text/plain", "Method not allowed".getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            String uri = ex.getRequestURI().getPath();
+            if (uri.equals("/") || uri.isEmpty()) uri = "/index.html";
+
+            Path file = PUBLIC.resolve(uri.substring(1)).normalize();
+            if (!file.startsWith(PUBLIC) || !Files.isRegularFile(file)) {
+                HttpUtil.send(ex, 404, "text/plain", ("Not found: " + uri).getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            String name = file.getFileName().toString();
+            String ext = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toLowerCase() : "";
+            byte[] data = Files.readAllBytes(file);
+            ex.getResponseHeaders().set("Content-Type", MIME.getOrDefault(ext, "application/octet-stream"));
+            // Models and libraries rarely change: let the browser cache them
+            ex.getResponseHeaders().set("Cache-Control",
+                    uri.startsWith("/models/") || uri.startsWith("/vendor/") ? "max-age=86400" : "no-cache");
+            ex.sendResponseHeaders(200, data.length);
+            ex.getResponseBody().write(data);
+        } catch (IOException e) {
+            System.out.println("Static file error: " + e.getMessage());
+        } finally {
+            ex.close();
         }
-        return map;
     }
 }
