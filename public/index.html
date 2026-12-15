@@ -2,203 +2,144 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>SmartVision+ | AI Face Recognition Attendance</title>
+  <title>SmartVision+ | AI Face Recognition Attendance for Colleges</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="icon" href="data:,">
+  <meta name="description" content="SmartVision+ — period-wise college attendance with real-time face recognition. Made by Mandeep." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👁</text></svg>">
   <link rel="stylesheet" href="/vendor/bootstrap.min.css" />
   <link rel="stylesheet" href="/css/app.css" />
 </head>
 <body>
 
-<nav class="navbar sv-nav">
-  <div class="container-fluid gap-2">
-    <span class="navbar-brand">SmartVision+ <span class="brand-sub">AI Attendance</span></span>
-    <div class="d-flex align-items-center gap-2 flex-wrap">
-      <span id="modelStatus" class="pill pill-wait">AI models: loading…</span>
-      <span id="dbStatus" class="pill pill-wait">Database: checking…</span>
-      <button id="darkBtn" class="btn btn-sm btn-outline-light">Dark mode</button>
-      <span class="dev-badge">⭐ Built by MANDY</span>
+<!-- ============ SIGN IN / SIGN UP ============ -->
+<div id="authView" class="auth-wrap d-none">
+  <div class="auth-side">
+    <div>
+      <div class="brand-lg">SmartVision<span>+</span></div>
+      <div class="auth-tag">AI face recognition attendance for colleges</div>
     </div>
+    <div class="auth-college">
+      <div class="small text-uppercase opacity-75">Institution</div>
+      <div id="authCollege" class="fw-bold fs-5">—</div>
+      <div id="authCollegeSub" class="small opacity-75"></div>
+    </div>
+    <ul class="auth-points">
+      <li>Period-wise attendance with live face recognition</li>
+      <li>Admin, faculty and student portals</li>
+      <li>Subject-wise percentage and 75% shortage alerts</li>
+      <li>Reports and CSV export for the office</li>
+    </ul>
+    <div class="auth-credit" data-credit></div>
   </div>
-</nav>
 
-<div class="srm-header">
-  SmartVision+ Real-Time Face Recognition Attendance System<br>
-  <small><i>Inspired by Arunalan Sir 🙏</i></small>
+  <div class="auth-main">
+    <div class="auth-card">
+      <!-- Sign in -->
+      <div id="loginBox">
+        <h3 class="mb-1">Sign in</h3>
+        <p class="text-secondary small mb-4">Faculty and admins use their email. Students use their register number.</p>
+        <form id="loginForm" autocomplete="on">
+          <label class="form-label small" for="lgUser">Email or register number</label>
+          <input class="form-control mb-3" id="lgUser" autocomplete="username" required>
+          <label class="form-label small" for="lgPass">Password</label>
+          <input class="form-control mb-3" id="lgPass" type="password" autocomplete="current-password" required>
+          <button class="btn btn-primary w-100">Sign in</button>
+        </form>
+        <div id="demoBox" class="demo-box d-none">
+          <div class="small fw-semibold mb-2">Try the demo</div>
+          <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-sm btn-outline-primary" data-demo="admin@smartvision.demo|Admin@123">Admin</button>
+            <button class="btn btn-sm btn-outline-primary" data-demo="faculty@smartvision.demo|Faculty@123">Faculty</button>
+            <button class="btn btn-sm btn-outline-primary" data-demo="RA2311003010001|Student@123">Student</button>
+          </div>
+        </div>
+        <p class="small mt-4 mb-0">New faculty member? <a href="#" id="toSignup">Create an account</a></p>
+        <p class="small text-secondary mt-1 mb-0">Students: your first password is your register number.</p>
+      </div>
+
+      <!-- Sign up / first-time setup -->
+      <div id="signupBox" class="d-none">
+        <h3 class="mb-1" id="signupTitle">Faculty sign up</h3>
+        <p class="text-secondary small mb-3" id="signupHint">An admin will approve your account before you can sign in.</p>
+        <form id="signupForm" autocomplete="off">
+          <div id="setupCollege" class="d-none">
+            <label class="form-label small" for="suCollege">College name</label>
+            <input class="form-control mb-2" id="suCollege" maxlength="200">
+          </div>
+          <div class="row g-2">
+            <div class="col-sm-7"><input class="form-control" id="suName" placeholder="Full name (e.g. Dr. A. Kumar)" maxlength="100" required></div>
+            <div class="col-sm-5"><input class="form-control" id="suEmp" placeholder="Employee ID" maxlength="50" required></div>
+            <div class="col-sm-7"><input class="form-control" id="suEmail" type="email" placeholder="Official email" maxlength="150" required></div>
+            <div class="col-sm-5"><input class="form-control" id="suPhone" placeholder="Phone" maxlength="30"></div>
+            <div class="col-sm-6"><select class="form-select" id="suDept"></select></div>
+            <div class="col-sm-6">
+              <select class="form-select" id="suDesig">
+                <option>Assistant Professor</option><option>Associate Professor</option><option>Professor</option>
+                <option>Professor & Head</option><option>Lab Instructor</option><option>Guest Faculty</option>
+              </select>
+            </div>
+            <div class="col-sm-6"><input class="form-control" id="suPass" type="password" placeholder="Password (min 6)" minlength="6" required autocomplete="new-password"></div>
+            <div class="col-sm-6"><input class="form-control" id="suPass2" type="password" placeholder="Confirm password" minlength="6" required autocomplete="new-password"></div>
+          </div>
+          <button class="btn btn-primary w-100 mt-3" id="signupBtn">Create account</button>
+        </form>
+        <p class="small mt-3 mb-0" id="backToLoginP"><a href="#" id="toLogin">Back to sign in</a></p>
+      </div>
+    </div>
+    <div class="auth-credit-mobile" data-credit></div>
+  </div>
 </div>
 
-<div id="dbBanner" class="alert alert-danger rounded-0 mb-0 d-none">
-  <b>Database is offline.</b> Recognition still runs, but nothing can be saved. Check MySQL and <code>config.properties</code>, then restart the server.
+<!-- ============ APP SHELL ============ -->
+<div id="appView" class="d-none">
+  <aside class="sidebar" id="sidebar">
+    <div class="side-brand">SmartVision<span>+</span></div>
+    <div class="side-college" id="sideCollege"></div>
+    <nav id="sideNav"></nav>
+    <div class="side-foot" data-credit></div>
+  </aside>
+  <div class="side-backdrop" id="sideBackdrop"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="btn btn-sm btn-light d-lg-none" id="menuBtn" aria-label="Menu">☰</button>
+      <h1 class="page-title" id="pageTitle">Dashboard</h1>
+      <div class="ms-auto d-flex align-items-center gap-2">
+        <span id="dbStatus" class="pill pill-wait d-none d-sm-inline">Database</span>
+        <button id="darkBtn" class="btn btn-sm btn-outline-secondary" title="Toggle dark mode">🌙</button>
+        <div class="dropdown-sv">
+          <button class="user-chip" id="userChip"><span class="avatar" id="userAvatar">?</span><span class="d-none d-md-inline" id="userName"></span></button>
+          <div class="dropdown-menu-sv d-none" id="userMenu">
+            <div class="px-3 py-2 small"><div class="fw-semibold" id="menuName"></div><div class="text-secondary" id="menuRole"></div></div>
+            <a href="#/account" class="dd-item">My account</a>
+            <button class="dd-item text-danger" id="logoutBtn">Sign out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+    <div id="pwBanner" class="alert alert-warning rounded-0 mb-0 py-2 small d-none">
+      You are using a temporary password. <a href="#/account">Change it now</a>.
+    </div>
+    <main class="content" id="page"></main>
+    <footer class="app-footer" data-credit></footer>
+  </div>
 </div>
 
-<main class="container-xxl my-4">
-
-  <!-- STATS -->
-  <div class="row g-3 mb-4">
-    <div class="col-6 col-lg"><div class="stat"><div class="stat-num" id="statStudents">–</div><div class="stat-label">Enrolled students</div></div></div>
-    <div class="col-6 col-lg"><div class="stat"><div class="stat-num" id="statPresent">–</div><div class="stat-label">Present today</div></div></div>
-    <div class="col-6 col-lg"><div class="stat"><div class="stat-num" id="statAuto">–</div><div class="stat-label">AI-marked today</div></div></div>
-    <div class="col-6 col-lg"><div class="stat stat-live"><div class="stat-num" id="statFaces">0</div><div class="stat-label">Faces in view</div></div></div>
-    <div class="col-12 col-lg"><div class="stat stat-live"><div class="stat-num" id="statKnown">0</div><div class="stat-label">Recognised in view</div></div></div>
+<!-- Modal -->
+<div class="modal-sv d-none" id="modal">
+  <div class="modal-sv-card">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h5 class="m-0" id="modalTitle"></h5>
+      <button class="btn-close" id="modalClose" aria-label="Close"></button>
+    </div>
+    <div id="modalBody"></div>
   </div>
-
-  <div class="row g-4">
-    <!-- CAMERA -->
-    <div class="col-lg-7">
-      <div class="card sv-card p-3">
-        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-          <h5 class="m-0">Live camera</h5>
-          <div class="d-flex gap-2">
-            <span id="fpsBadge" class="badge text-bg-secondary">– fps</span>
-            <button id="camBtn" class="btn btn-sm btn-success">Start camera</button>
-          </div>
-        </div>
-        <div class="camera-wrap" id="cameraWrap">
-          <video id="cam" autoplay playsinline muted></video>
-          <canvas id="overlay"></canvas>
-          <div id="camPlaceholder" class="cam-placeholder">
-            <div>Camera is off</div>
-            <small>Press <b>Start camera</b> and allow access in the browser.</small>
-          </div>
-        </div>
-        <div class="row g-3 mt-1 align-items-end">
-          <div class="col-sm-4">
-            <label class="form-label small mb-1" for="detector">Detector</label>
-            <select id="detector" class="form-select form-select-sm">
-              <option value="tiny">Fast (Tiny Face Detector)</option>
-              <option value="ssd">Accurate (SSD MobileNet)</option>
-            </select>
-          </div>
-          <div class="col-sm-5">
-            <label class="form-label small mb-1" for="threshold">Match strictness: <b id="thresholdVal">0.50</b></label>
-            <input id="threshold" type="range" class="form-range" min="0.35" max="0.65" step="0.01" value="0.50">
-            <div class="d-flex justify-content-between small text-secondary"><span>Stricter</span><span>Looser</span></div>
-          </div>
-          <div class="col-sm-3">
-            <div class="form-check form-switch">
-              <input class="form-check-input" type="checkbox" id="autoMark" checked>
-              <label class="form-check-label small" for="autoMark">Auto-mark attendance</label>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- SIDE PANEL -->
-    <div class="col-lg-5">
-      <div class="card sv-card p-3 h-100">
-        <ul class="nav nav-pills mb-3" role="tablist">
-          <li class="nav-item"><button class="nav-link active" data-tab="tabLive">Recognition</button></li>
-          <li class="nav-item"><button class="nav-link" data-tab="tabEnrol">Enrol student</button></li>
-          <li class="nav-item"><button class="nav-link" data-tab="tabManual">Manual entry</button></li>
-        </ul>
-
-        <!-- Recognition -->
-        <div id="tabLive" class="tab-pane-sv">
-          <h6 class="text-secondary text-uppercase small">In view now</h6>
-          <ul id="inView" class="list-group mb-3"><li class="list-group-item text-secondary">No faces yet</li></ul>
-          <h6 class="text-secondary text-uppercase small">Marked this session</h6>
-          <ul id="sessionLog" class="list-group mb-3 session-log"><li class="list-group-item text-secondary">Nobody marked yet</li></ul>
-          <div class="d-grid gap-2">
-            <button id="saveCountBtn" class="btn btn-outline-primary btn-sm">Save headcount snapshot</button>
-          </div>
-          <p class="small text-secondary mt-2 mb-0">A student is marked once they are recognised in <b>3 frames in a row</b>, and only once per day.</p>
-        </div>
-
-        <!-- Enrol -->
-        <div id="tabEnrol" class="tab-pane-sv d-none">
-          <form id="enrolForm" autocomplete="off">
-            <input class="form-control mb-2" id="enName" placeholder="Student name" maxlength="100" required>
-            <input class="form-control mb-2" id="enReg" placeholder="Register number" maxlength="50" required>
-            <input class="form-control mb-3" id="enDept" placeholder="Department / class (optional)" maxlength="100">
-            <div class="d-grid gap-2 mb-2">
-              <button type="button" id="captureBtn" class="btn btn-warning">Capture 5 face samples</button>
-            </div>
-            <div class="progress mb-2" style="height:8px"><div id="captureProgress" class="progress-bar bg-warning" style="width:0%"></div></div>
-            <div id="samples" class="samples mb-2"></div>
-            <p id="captureMsg" class="small text-secondary">Ask the student to face the camera alone, then turn the head slightly between samples.</p>
-            <div class="d-grid gap-2">
-              <button type="submit" id="saveStudentBtn" class="btn btn-primary" disabled>Save student</button>
-              <button type="button" id="resetSamplesBtn" class="btn btn-link btn-sm">Clear samples</button>
-            </div>
-          </form>
-        </div>
-
-        <!-- Manual -->
-        <div id="tabManual" class="tab-pane-sv d-none">
-          <form id="manualForm" autocomplete="off">
-            <input class="form-control mb-2" id="mnName" placeholder="Student name" maxlength="100" required>
-            <input class="form-control mb-2" id="mnReg" placeholder="Register number" maxlength="50" required>
-            <select class="form-select mb-3" id="mnStatus">
-              <option>Present</option>
-              <option>Absent</option>
-            </select>
-            <button class="btn btn-primary w-100">Save attendance</button>
-          </form>
-          <p class="small text-secondary mt-2 mb-0">Use this when a student can’t be recognised. Saving again on the same day updates their status.</p>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- RECORDS -->
-  <div class="card sv-card p-3 mt-4">
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-      <h5 class="m-0">Attendance records</h5>
-      <div class="d-flex gap-2 flex-wrap">
-        <input type="date" id="recDate" class="form-control form-control-sm" style="width:auto">
-        <button id="recAll" class="btn btn-sm btn-outline-secondary">All dates</button>
-        <button id="recRefresh" class="btn btn-sm btn-outline-secondary">Refresh</button>
-        <a id="recExport" class="btn btn-sm btn-success" href="/api/attendance/export.csv">Export CSV</a>
-      </div>
-    </div>
-    <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
-        <thead><tr><th>ID</th><th>Name</th><th>Register no</th><th>Status</th><th>Marked by</th><th>Match</th><th>Time</th><th></th></tr></thead>
-        <tbody id="recRows"><tr><td colspan="8" class="text-secondary">Loading…</td></tr></tbody>
-      </table>
-    </div>
-  </div>
-
-  <div class="row g-4 mt-0">
-    <!-- STUDENTS -->
-    <div class="col-lg-7">
-      <div class="card sv-card p-3 h-100">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <h5 class="m-0">Enrolled students</h5>
-          <button id="stuRefresh" class="btn btn-sm btn-outline-secondary">Refresh</button>
-        </div>
-        <div class="table-responsive">
-          <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>Name</th><th>Register no</th><th>Dept</th><th>Samples</th><th>Enrolled</th><th></th></tr></thead>
-            <tbody id="stuRows"><tr><td colspan="6" class="text-secondary">Loading…</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-    <!-- FACE LOG -->
-    <div class="col-lg-5">
-      <div class="card sv-card p-3 h-100">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <h5 class="m-0">Headcount history</h5>
-          <button id="clearLogBtn" class="btn btn-sm btn-outline-danger">Clear</button>
-        </div>
-        <div class="table-responsive">
-          <table class="table table-hover mb-0">
-            <thead><tr><th>#</th><th>Faces</th><th>Recognised</th><th>Saved at</th></tr></thead>
-            <tbody id="logRows"><tr><td colspan="4" class="text-secondary">Loading…</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  </div>
-</main>
-
-<footer class="sv-footer">SmartVision+ © 2025–2026 | Developed by Mandy</footer>
+</div>
 
 <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toasts"></div>
 
-<script src="/vendor/face-api.js"></script>
-<script src="/js/app.js"></script>
+<script src="/vendor/face-api.js" defer></script>
+<script src="/js/face.js" defer></script>
+<script src="/js/app.js" defer></script>
 </body>
 </html>

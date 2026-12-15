@@ -39,6 +39,8 @@ public class SmartVisionServer {
         boolean dbReady = Database.init();
         if (!dbReady) {
             System.out.println("[WARN] Starting anyway: the page will load, but saving data won't work until MySQL is fixed.");
+        } else {
+            Demo.seedIfEmpty();
         }
 
         int port = Config.serverPort();

@@ -1,40 +1,17 @@
--- SmartVision+ database schema (MySQL 8)
--- You do NOT need to run this by hand: the server creates everything on first start.
--- It is here for reference and for setting up the database manually if you prefer.
-
-CREATE DATABASE IF NOT EXISTS smartvisiondb CHARACTER SET utf8mb4;
-USE smartvisiondb;
-
-CREATE TABLE IF NOT EXISTS students (
-  id          INT AUTO_INCREMENT PRIMARY KEY,
-  name        VARCHAR(100) NOT NULL,
-  reg_no      VARCHAR(50)  NOT NULL UNIQUE,
-  department  VARCHAR(100) NULL,
-  created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- 128-number face embeddings (several samples per student), stored as comma-separated text
-CREATE TABLE IF NOT EXISTS face_descriptors (
-  id          INT AUTO_INCREMENT PRIMARY KEY,
-  student_id  INT NOT NULL,
-  descriptor  TEXT NOT NULL,
-  created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS attendance (
-  id            INT AUTO_INCREMENT PRIMARY KEY,
-  student_name  VARCHAR(100) NOT NULL,
-  student_id    VARCHAR(50)  NOT NULL,          -- register number
-  status        VARCHAR(20)  NOT NULL DEFAULT 'Present',
-  method        VARCHAR(20)  NOT NULL DEFAULT 'manual',   -- 'auto' = face recognition
-  confidence    DOUBLE NULL,                    -- match score 0..1 for AI-marked rows
-  time_stamp    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS face_log (
-  id                INT AUTO_INCREMENT PRIMARY KEY,
-  face_count        INT NOT NULL,
-  recognized_count  INT NOT NULL DEFAULT 0,
-  logged_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+-- SmartVision+ database schema (MySQL 8 / MariaDB / TiDB)
+-- You do NOT need to run this by hand: the server creates and upgrades everything on first start
+-- (see src/Database.java, which is the source of truth). This file is a readable summary.
+--
+-- college          single row: name, code, university, academic year, semester, min_attendance, periods_per_day
+-- departments      code, name, hod_faculty_id
+-- faculty          emp_id, name, dept_id, designation, email, phone, qualification, joined_on
+-- users            username (email or register no), password_hash (PBKDF2), role admin|faculty|student,
+--                  status active|pending|disabled, faculty_id / student_id, must_change_password
+-- auth_sessions    login tokens (HttpOnly cookie), expires_at
+-- students         reg_no, name, dept_id, year, section, batch, email, phone, parent_phone, gender
+-- face_descriptors 128-number face embeddings per student (comma-separated text)
+-- subjects         code, name, dept_id, year, section (NULL = all sections), semester, faculty_id, credits, type
+-- class_sessions   one period: subject_id, faculty_id, session_date, period, topic, status open|closed
+-- attendance       per student per class session: status Present|Absent|OD, method auto|manual|auto-close,
+--                  confidence, session_id, subject_id, marked_by
+-- face_log         headcount snapshots
