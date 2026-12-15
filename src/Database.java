@@ -9,8 +9,12 @@ import java.util.Set;
  */
 public final class Database {
 
+    // db.ssl=true (or SV_DB_SSL=true) is needed for cloud MySQL such as TiDB Cloud.
     private static final String PARAMS =
-            "?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8&useUnicode=true";
+            ("true".equalsIgnoreCase(Config.get("db.ssl", "false"))
+                    ? "?sslMode=REQUIRED"
+                    : "?useSSL=false&allowPublicKeyRetrieval=true")
+            + "&characterEncoding=UTF-8&useUnicode=true";
 
     private Database() {}
 
