@@ -75,6 +75,10 @@ public class SmartVisionServer {
             // Models and libraries rarely change: let the browser cache them
             ex.getResponseHeaders().set("Cache-Control",
                     uri.startsWith("/models/") || uri.startsWith("/vendor/") ? "max-age=86400" : "no-cache");
+            if ("HEAD".equalsIgnoreCase(ex.getRequestMethod())) {
+                ex.sendResponseHeaders(200, -1);
+                return;
+            }
             ex.sendResponseHeaders(200, data.length);
             ex.getResponseBody().write(data);
         } catch (IOException e) {
